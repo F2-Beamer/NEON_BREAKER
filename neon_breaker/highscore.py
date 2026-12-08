@@ -47,12 +47,12 @@ def load() -> list[dict]:
     if key in _unsaved:
         return _top(_session.get(key, []))
     try:
-        text = path.read_text(encoding="utf-8")
+        data = path.read_bytes()
     except OSError:
         return _top(_session.get(key, []))
     try:
-        raw = json.loads(text)
-    except ValueError:  # JSONDecodeError oder UnicodeDecodeError
+        raw = json.loads(data.decode("utf-8"))
+    except (ValueError, RecursionError):  # ungültiges UTF-8, JSON-Fehler, zu tiefe Verschachtelung
         return []
     if not isinstance(raw, list):
         return []

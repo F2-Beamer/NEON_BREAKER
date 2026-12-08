@@ -150,3 +150,15 @@ def test_readable_but_unwritable_file_shows_session_entry(hs_path, monkeypatch):
     monkeypatch.setattr(highscore, "_write", refuse)
     assert highscore.add("NEW", 100) == 1
     assert highscore.load() == [{"name": "NEW", "score": 100}, {"name": "OLD", "score": 5}]
+
+
+def test_invalid_utf8_bytes_are_treated_as_corrupt(hs_path):
+    hs_path.write_bytes(b"\xff\xfe\x00")
+    assert highscore.load() == []
+    assert highscore.add("AAA", 10) == 1  # darf nicht abstürzen
+    assert highscore.load() == [{"name": "AAA", "score": 10}]
+
+
+def test_deeply_nested_json_is_treated_as_corrupt(hs_path):
+    hs_path.write_text("[" * 100000, encoding="utf-8")
+    assert highscore.load() == []
