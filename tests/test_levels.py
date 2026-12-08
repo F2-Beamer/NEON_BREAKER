@@ -106,3 +106,28 @@ def test_trailing_blank_lines_are_ignored(tmp_path, monkeypatch):
     (tmp_path / "level01.txt").write_text("#\n\n\n", encoding="utf-8")
     monkeypatch.setattr(settings, "LEVEL_DIR", tmp_path)
     assert len(load_level(1)) == 1
+
+
+def test_level_path_that_is_a_directory_raises_level_error(tmp_path, monkeypatch):
+    (tmp_path / "level01.txt").mkdir()
+    monkeypatch.setattr(settings, "LEVEL_DIR", tmp_path)
+    with pytest.raises(LevelError, match="level01.txt"):
+        load_level(1)
+
+
+def test_undecodable_level_file_raises_level_error(tmp_path, monkeypatch):
+    (tmp_path / "level01.txt").write_bytes(b"\xff\xfe\x00#")
+    monkeypatch.setattr(settings, "LEVEL_DIR", tmp_path)
+    with pytest.raises(LevelError, match="level01.txt"):
+        load_level(1)
+
+
+def test_brick_positions_use_brick_width_constant(tmp_path, monkeypatch):
+    from neon_breaker import levels
+    from neon_breaker.bricks import BRICK_W
+
+    (tmp_path / "level01.txt").write_text("..#\n", encoding="utf-8")
+    monkeypatch.setattr(settings, "LEVEL_DIR", tmp_path)
+    (brick,) = load_level(1)
+    x_offset = (settings.LOGICAL_W - levels.COLUMNS * BRICK_W) // 2
+    assert brick.rect.x == x_offset + 2 * BRICK_W
