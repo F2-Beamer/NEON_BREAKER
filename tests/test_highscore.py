@@ -139,3 +139,14 @@ def test_unwritable_path_keeps_entry_for_session(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "HIGHSCORE_PATH", tmp_path)  # Verzeichnis statt Datei
     assert highscore.add("AAA", 100) == 1
     assert highscore.load() == [{"name": "AAA", "score": 100}]
+
+
+def test_readable_but_unwritable_file_shows_session_entry(hs_path, monkeypatch):
+    hs_path.write_text(json.dumps([{"name": "OLD", "score": 5}]), encoding="utf-8")
+
+    def refuse(path, entries):
+        raise PermissionError("schreibgeschützt")
+
+    monkeypatch.setattr(highscore, "_write", refuse)
+    assert highscore.add("NEW", 100) == 1
+    assert highscore.load() == [{"name": "NEW", "score": 100}, {"name": "OLD", "score": 5}]

@@ -13,8 +13,10 @@ from neon_breaker import settings
 MAX_ENTRIES = 10
 _NAME_RE = re.compile(r"[A-Z0-9]{3}")
 
-# Letzter bekannter Stand je Pfad, falls die Datei nicht lesbar/schreibbar ist.
+# Letzter Stand je Pfad. Pfade, deren letztes Schreiben fehlschlug, stehen in _unsaved:
+# für sie gilt der Sitzungsstand, bis wieder erfolgreich gespeichert wurde.
 _session: dict[str, list[dict]] = {}
+_unsaved: set[str] = set()
 
 
 def is_valid_name(name: str) -> bool:
@@ -41,10 +43,13 @@ def _top(entries: list[dict]) -> list[dict]:
 def load() -> list[dict]:
     """Liefert bis zu 10 Einträge, absteigend sortiert."""
     path = settings.HIGHSCORE_PATH
+    key = str(path)
+    if key in _unsaved:
+        return _top(_session.get(key, []))
     try:
         text = path.read_text(encoding="utf-8")
     except OSError:
-        return _top(_session.get(str(path), []))
+        return _top(_session.get(key, []))
     try:
         raw = json.loads(text)
     except ValueError:  # JSONDecodeError oder UnicodeDecodeError
@@ -94,7 +99,11 @@ def add(name: str, score: int) -> int:
             break
     entries.insert(index, {"name": name, "score": score})
     entries = entries[:MAX_ENTRIES]
-    with contextlib.suppress(OSError):
+    key = str(path)
+    try:
         _write(path, entries)
-    _session[str(path)] = [dict(e) for e in entries]
+        _unsaved.discard(key)
+    except OSError:
+        _unsaved.add(key)
+    _session[key] = [dict(e) for e in entries]
     return index + 1
