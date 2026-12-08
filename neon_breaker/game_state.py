@@ -1,11 +1,15 @@
 """Spielzustand: Leben, Punkte, Kollisionen, Levelwechsel. Reine Logik, keine Zeichnung."""
 
 import math
+import random
 
 from neon_breaker.ball import Ball
 from neon_breaker.bricks import BRICK_H, BRICK_W, Brick
 from neon_breaker.levels import load_level
+from neon_breaker import powerups
 from neon_breaker.paddle import Paddle
+from neon_breaker.powerups import PowerUp
+from neon_breaker.settings import LOGICAL_H
 
 POINTS: dict[str, int] = {"normal": 10, "tough": 20, "gold": 50, "explosive": 30}
 MAX_STEP_PX = 6.0
@@ -17,7 +21,8 @@ def _ball_speed(level: int) -> float:
 
 
 class GameState:
-    def __init__(self, level: int = 1) -> None:
+    def __init__(self, level: int = 1, seed: int | None = None) -> None:
+        self.rng: random.Random = random.Random(seed)
         self.level: int = level
         self.lives: int = 3
         self.score: int = 0
@@ -26,10 +31,12 @@ class GameState:
         self.bricks: list[Brick] = load_level(level)
         self.balls: list[Ball] = [self._new_ball()]
         self.events: list[tuple[str, float, float]] = []
+        self.powerups: list[PowerUp] = []
+        self.timers: dict[str, float] = {}
 
     @classmethod
-    def new(cls, level: int = 1) -> "GameState":
-        return cls(level)
+    def new(cls, level: int = 1, seed: int | None = None) -> "GameState":
+        return cls(level, seed)
 
     def _new_ball(self) -> Ball:
         ball = Ball()
@@ -38,6 +45,8 @@ class GameState:
         return ball
 
     def launch(self) -> None:
+        if self.status != "playing":
+            return
         for ball in self.balls:
             if ball.attached:
                 ball.launch()
@@ -45,7 +54,7 @@ class GameState:
     def next_level(self) -> None:
         self.level += 1
         self.bricks = load_level(self.level)
-        self.paddle.reset_width()
+        self._clear_effects()
         self.balls = [self._new_ball()]
         self.status = "playing"
 
@@ -54,6 +63,8 @@ class GameState:
         if self.status != "playing":
             return
 
+        self.step_timers(dt)
+
         for ball in list(self.balls):
             if ball.attached:
                 ball.attach_to(self.paddle)
@@ -61,10 +72,81 @@ class GameState:
             if self._step_ball(ball, dt):
                 self.balls.remove(ball)
 
-        if not self.balls:
-            self._lose_life()
-        if self.status == "playing" and not self.bricks:
+        self._step_powerups(dt)
+
+        if not self.bricks:
             self.status = "level_cleared"
+        elif not self.balls:
+            self._lose_life()
+
+    # --- Power-ups --------------------------------------------------------
+
+    def apply_powerup(self, kind: str) -> None:
+        if kind == "wide":
+            self.paddle.widen(1.5)
+            self.timers["wide"] = powerups.DURATION
+        elif kind == "multiball":
+            self._multiball()
+        elif kind == "slow":
+            self.timers["slow"] = powerups.DURATION
+            self._set_ball_speed(_ball_speed(self.level) * 0.5)
+        elif kind == "life":
+            self.lives += 1
+        elif kind == "laser":
+            self.timers["laser"] = powerups.DURATION
+
+    def step_timers(self, dt: float) -> None:
+        for name in list(self.timers):
+            self.timers[name] -= dt
+            if self.timers[name] <= 0:
+                del self.timers[name]
+                if name == "wide":
+                    self.paddle.reset_width()
+                elif name == "slow":
+                    self._set_ball_speed(_ball_speed(self.level))
+
+    def _multiball(self) -> None:
+        if not self.balls:
+            return
+        if self.balls[0].attached:
+            for ball in self.balls:
+                if ball.attached:
+                    ball.launch()
+        first = self.balls[0]
+        for deg in (20.0, -20.0):
+            a = math.radians(deg)
+            new = Ball()
+            new.attached = False
+            new.x, new.y = first.x, first.y
+            new.speed = first.speed
+            new.vx = first.vx * math.cos(a) - first.vy * math.sin(a)
+            new.vy = first.vx * math.sin(a) + first.vy * math.cos(a)
+            self.balls.append(new)
+
+    def _set_ball_speed(self, speed: float) -> None:
+        for ball in self.balls:
+            current = math.hypot(ball.vx, ball.vy)
+            if current > 0:
+                ball.vx *= speed / current
+                ball.vy *= speed / current
+            ball.speed = speed
+
+    def _clear_effects(self) -> None:
+        self.powerups = []
+        self.timers = {}
+        self.paddle.reset_width()
+        self._set_ball_speed(_ball_speed(self.level))
+
+    def _step_powerups(self, dt: float) -> None:
+        paddle_rect = self.paddle.rect()
+        for p in list(self.powerups):
+            p.update(dt)
+            if p.rect().colliderect(paddle_rect):
+                self.powerups.remove(p)
+                self.apply_powerup(p.kind)
+                self.events.append(("powerup", p.x, p.y))
+            elif p.y > LOGICAL_H:
+                self.powerups.remove(p)
 
     # --- intern ---------------------------------------------------------
 
@@ -124,6 +206,9 @@ class GameState:
             b.hp = 0
             self.score += POINTS[b.kind]
             self.events.append(("brick", float(b.rect.centerx), float(b.rect.centery)))
+            if self.rng.random() < powerups.DROP_CHANCE:
+                kind = self.rng.choice(powerups.KINDS)
+                self.powerups.append(PowerUp(kind, float(b.rect.centerx), float(b.rect.centery)))
             if b.kind == "explosive":
                 for other in self.bricks:
                     if (
@@ -134,6 +219,7 @@ class GameState:
 
     def _lose_life(self) -> None:
         self.lives -= 1
+        self._clear_effects()
         self.events.append(("life_lost", self.paddle.x + self.paddle.width / 2, self.paddle.y))
         if self.lives <= 0:
             self.lives = 0
