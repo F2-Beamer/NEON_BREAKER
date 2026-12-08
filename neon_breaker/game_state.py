@@ -1,0 +1,148 @@
+"""Spielzustand: Leben, Punkte, Kollisionen, Levelwechsel. Reine Logik, keine Zeichnung."""
+
+import math
+
+from neon_breaker.ball import Ball
+from neon_breaker.bricks import BRICK_H, BRICK_W, Brick
+from neon_breaker.levels import load_level
+from neon_breaker.paddle import Paddle
+
+POINTS: dict[str, int] = {"normal": 10, "tough": 20, "gold": 50, "explosive": 30}
+MAX_STEP_PX = 6.0
+
+
+def _ball_speed(level: int) -> float:
+    """Ballgeschwindigkeit je Level (später durch Schwierigkeitsstufen ersetzbar)."""
+    return 420.0
+
+
+class GameState:
+    def __init__(self, level: int = 1) -> None:
+        self.level: int = level
+        self.lives: int = 3
+        self.score: int = 0
+        self.status: str = "playing"
+        self.paddle: Paddle = Paddle()
+        self.bricks: list[Brick] = load_level(level)
+        self.balls: list[Ball] = [self._new_ball()]
+        self.events: list[tuple[str, float, float]] = []
+
+    @classmethod
+    def new(cls, level: int = 1) -> "GameState":
+        return cls(level)
+
+    def _new_ball(self) -> Ball:
+        ball = Ball()
+        ball.speed = _ball_speed(self.level)
+        ball.attach_to(self.paddle)
+        return ball
+
+    def launch(self) -> None:
+        for ball in self.balls:
+            if ball.attached:
+                ball.launch()
+
+    def next_level(self) -> None:
+        self.level += 1
+        self.bricks = load_level(self.level)
+        self.paddle.reset_width()
+        self.balls = [self._new_ball()]
+        self.status = "playing"
+
+    def step(self, dt: float) -> None:
+        self.events = []
+        if self.status != "playing":
+            return
+
+        for ball in list(self.balls):
+            if ball.attached:
+                ball.attach_to(self.paddle)
+                continue
+            if self._step_ball(ball, dt):
+                self.balls.remove(ball)
+
+        if not self.balls:
+            self._lose_life()
+        if self.status == "playing" and not self.bricks:
+            self.status = "level_cleared"
+
+    # --- intern ---------------------------------------------------------
+
+    def _step_ball(self, ball: Ball, dt: float) -> bool:
+        """Bewegt einen Ball in Teilschritten. True, wenn er unten verloren ging."""
+        dist = math.hypot(ball.vx, ball.vy) * dt
+        n = max(1, math.ceil(dist / MAX_STEP_PX))
+        sub = dt / n
+        for _ in range(n):
+            ball.update(sub)
+            if ball.bounce_walls():
+                return True
+            self._collide_brick(ball)
+            self._collide_paddle(ball)
+        return False
+
+    def _collide_paddle(self, ball: Ball) -> None:
+        if ball.vy <= 0:
+            return
+        if _circle_hits_rect(ball, self.paddle.rect()):
+            ball.bounce_paddle(self.paddle)
+            self.events.append(("paddle", ball.x, ball.y))
+
+    def _collide_brick(self, ball: Ball) -> None:
+        for brick in self.bricks:
+            if not _circle_hits_rect(ball, brick.rect):
+                continue
+            r = brick.rect
+            pen_x = min(ball.x + ball.radius - r.left, r.right - (ball.x - ball.radius))
+            pen_y = min(ball.y + ball.radius - r.top, r.bottom - (ball.y - ball.radius))
+            if pen_x < pen_y:
+                if ball.x < r.centerx:
+                    ball.vx = -abs(ball.vx)
+                    ball.x -= pen_x
+                else:
+                    ball.vx = abs(ball.vx)
+                    ball.x += pen_x
+            else:
+                if ball.y < r.centery:
+                    ball.vy = -abs(ball.vy)
+                    ball.y -= pen_y
+                else:
+                    ball.vy = abs(ball.vy)
+                    ball.y += pen_y
+            if brick.hit():
+                self._destroy(brick)
+            return  # höchstens ein Stein pro Ball und Teilschritt
+
+    def _destroy(self, brick: Brick) -> None:
+        """Entfernt einen zerstörten Stein; explosive Steine reißen Nachbarn mit (Kettenreaktion)."""
+        queue = [brick]
+        while queue:
+            b = queue.pop()
+            if b not in self.bricks:
+                continue
+            self.bricks.remove(b)
+            b.hp = 0
+            self.score += POINTS[b.kind]
+            self.events.append(("brick", float(b.rect.centerx), float(b.rect.centery)))
+            if b.kind == "explosive":
+                for other in self.bricks:
+                    if (
+                        abs(other.rect.centerx - b.rect.centerx) <= BRICK_W
+                        and abs(other.rect.centery - b.rect.centery) <= BRICK_H
+                    ):
+                        queue.append(other)
+
+    def _lose_life(self) -> None:
+        self.lives -= 1
+        self.events.append(("life_lost", self.paddle.x + self.paddle.width / 2, self.paddle.y))
+        if self.lives <= 0:
+            self.lives = 0
+            self.status = "game_over"
+        else:
+            self.balls.append(self._new_ball())
+
+
+def _circle_hits_rect(ball: Ball, rect) -> bool:
+    cx = max(rect.left, min(ball.x, rect.right))
+    cy = max(rect.top, min(ball.y, rect.bottom))
+    return (ball.x - cx) ** 2 + (ball.y - cy) ** 2 < ball.radius**2
