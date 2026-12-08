@@ -21,9 +21,16 @@ MAX_STEP_PX = 6.0
 LASER_COOLDOWN = 0.4
 
 
-def _ball_speed(level: int) -> float:
-    """Ballgeschwindigkeit je Level (später durch Schwierigkeitsstufen ersetzbar)."""
-    return 420.0
+BASE_BALL_SPEED = 420.0
+SPEED_RAMP_START = 5
+SPEED_RAMP_FACTOR = 1.15
+
+
+def ball_speed_for_level(level: int) -> float:
+    """Ballgeschwindigkeit je Level: 420 bis Level 5, danach × 1.15 je Level."""
+    if level <= SPEED_RAMP_START:
+        return BASE_BALL_SPEED
+    return BASE_BALL_SPEED * SPEED_RAMP_FACTOR ** (level - SPEED_RAMP_START)
 
 
 class GameState:
@@ -59,7 +66,7 @@ class GameState:
 
     def _new_ball(self) -> Ball:
         ball = Ball()
-        ball.speed = _ball_speed(self.level)
+        ball.speed = ball_speed_for_level(self.level)
         ball.attach_to(self.paddle)
         return ball
 
@@ -113,7 +120,7 @@ class GameState:
             self._multiball()
         elif kind == "slow":
             self.timers["slow"] = powerups.DURATION
-            self._set_ball_speed(_ball_speed(self.level) * 0.5)
+            self._set_ball_speed(ball_speed_for_level(self.level) * 0.5)
         elif kind == "life":
             self.lives += 1
         elif kind == "laser":
@@ -158,7 +165,7 @@ class GameState:
                 if name == "wide":
                     self.paddle.reset_width()
                 elif name == "slow":
-                    self._set_ball_speed(_ball_speed(self.level))
+                    self._set_ball_speed(ball_speed_for_level(self.level))
 
     def _multiball(self) -> None:
         if not self.balls:
@@ -193,7 +200,7 @@ class GameState:
         self.projectiles = []
         self.laser_cooldown = 0.0
         self.paddle.reset_width()
-        self._set_ball_speed(_ball_speed(self.level))
+        self._set_ball_speed(ball_speed_for_level(self.level))
 
     def _step_powerups(self, dt: float) -> None:
         paddle_rect = self.paddle.rect()
