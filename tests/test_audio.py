@@ -97,3 +97,13 @@ def test_music_volume_applied_to_sound_after_start():
     assert abs(a._music.get_volume() - 0.2) <= 1 / 128 + 1e-6
     a.set_music_volume(0.6)
     assert abs(a._music.get_volume() - 0.6) <= 1 / 128 + 1e-6
+
+
+def test_music_volume_not_applied_twice():
+    a = Audio()
+    if not a.init():
+        pytest.skip("kein Mixer")
+    a.set_music_volume(0.4)
+    a.start_music()
+    assert abs(a._channel.get_volume() - 1.0) <= 1 / 128 + 1e-6
+    assert abs(a._music.get_volume() - 0.4) <= 1 / 128 + 1e-6

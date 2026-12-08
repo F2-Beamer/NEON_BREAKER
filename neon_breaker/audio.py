@@ -166,7 +166,7 @@ class Audio:
         if self._music is not None:
             self._music.set_volume(self.music_volume)
         if self._channel is not None:
-            self._channel.set_volume(self.music_volume)
+            self._channel.set_volume(1.0)  # Lautstaerke nur einmal (am Sound) anwenden
 
     def play(self, name: str) -> None:
         if not (self._ok and self.enabled):
