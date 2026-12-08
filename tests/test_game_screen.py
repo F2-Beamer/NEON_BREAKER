@@ -84,3 +84,33 @@ def test_main_headless():
     import main
 
     main.main(max_frames=5)
+
+
+def test_lost_mouse_up_does_not_latch_laser_fire():
+    _setup()
+    try:
+        screen = GameScreen(state=GameState.new(seed=1))
+        screen.handle_event(_ev(pygame.MOUSEBUTTONDOWN, pos=(200, 300), button=1))
+        # Pause: MOUSEBUTTONUP wird nie zugestellt
+        screen.reset_input()
+        screen.state.timers["laser"] = 10.0
+        screen.state.balls[0].launch()
+        for _ in range(60):
+            screen.update(1 / 60)
+        assert screen.state.lasers == []
+    finally:
+        pygame.quit()
+
+
+def test_stale_mouse_flag_cleared_by_real_button_state():
+    _setup()
+    try:
+        screen = GameScreen(state=GameState.new(seed=1))
+        screen.handle_event(_ev(pygame.MOUSEBUTTONDOWN, pos=(200, 300), button=1))
+        screen.state.timers["laser"] = 10.0
+        screen.state.balls[0].launch()
+        for _ in range(60):
+            screen.update(1 / 60)
+        assert screen.state.lasers == []
+    finally:
+        pygame.quit()

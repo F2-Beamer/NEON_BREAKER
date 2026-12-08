@@ -29,6 +29,10 @@ class GameScreen:
 
     # --- Eingabe ----------------------------------------------------------
 
+    def reset_input(self) -> None:
+        """Verwirft gehaltene Eingaben (z. B. nach Pause, wenn ein MOUSEBUTTONUP verloren ging)."""
+        self._mouse_down = False
+
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type == pygame.MOUSEMOTION:
             surface = pygame.display.get_surface()
@@ -66,7 +70,7 @@ class GameScreen:
         else:
             self._snapshot_colors()
             state.step(dt)
-            if state.timers.get("laser", 0) > 0 and (self._mouse_down or keys[pygame.K_SPACE]):
+            if state.timers.get("laser", 0) > 0 and (self._mouse_held() or keys[pygame.K_SPACE]):
                 state.fire_lasers()
             self._spawn_effects()
             if state.status in ("game_over", "victory"):
@@ -75,6 +79,12 @@ class GameScreen:
         for p in self.particles:
             p.update(dt)
         self.particles = [p for p in self.particles if p.alive]
+
+    def _mouse_held(self) -> bool:
+        # Zusätzlich gegen die echte Maustaste prüfen, damit ein verlorenes UP nichts festhält.
+        if self._mouse_down and not pygame.mouse.get_pressed()[0]:
+            self._mouse_down = False
+        return self._mouse_down
 
     def _spawn_effects(self) -> None:
         for name, x, y in self.state.events:

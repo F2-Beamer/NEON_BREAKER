@@ -40,6 +40,8 @@ def main(max_frames: int | None = None) -> None:
                         running = False
                 elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                     paused = not paused
+                    if not paused:
+                        screen.reset_input()
                     screen.next_screen = None
                 elif not paused:
                     screen.handle_event(event)
