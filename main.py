@@ -1,11 +1,7 @@
 import pygame
 
-from neon_breaker import __version__
-
-WINDOW_WIDTH = 960
-WINDOW_HEIGHT = 720
-WINDOW_TITLE = "NEON BREAKER"
-FPS = 60
+from neon_breaker.display import Display
+from neon_breaker.settings import BG, FPS, LOGICAL_H, LOGICAL_W
 
 
 def main(max_frames: int | None = None) -> None:
@@ -16,8 +12,8 @@ def main(max_frames: int | None = None) -> None:
     """
     pygame.init()
     try:
-        screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
-        pygame.display.set_caption(f"{WINDOW_TITLE} {__version__}")
+        display = Display()
+        canvas = pygame.Surface((LOGICAL_W, LOGICAL_H))
         clock = pygame.time.Clock()
 
         frames = 0
@@ -26,9 +22,13 @@ def main(max_frames: int | None = None) -> None:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
+                elif event.type == pygame.KEYDOWN and event.key == pygame.K_f:
+                    display.toggle_fullscreen()
+                elif event.type == pygame.VIDEORESIZE:
+                    display.on_resize(event.size)
 
-            screen.fill((0, 0, 0))
-            pygame.display.flip()
+            canvas.fill(BG)
+            display.present(canvas)
             clock.tick(FPS)
 
             frames += 1
