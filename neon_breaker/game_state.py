@@ -5,6 +5,7 @@ import random
 
 from neon_breaker.ball import Ball
 from neon_breaker.bricks import BRICK_H, BRICK_W, Brick
+from neon_breaker.laser import Laser
 from neon_breaker.levels import load_level
 from neon_breaker import powerups
 from neon_breaker.paddle import Paddle
@@ -13,6 +14,7 @@ from neon_breaker.settings import LOGICAL_H
 
 POINTS: dict[str, int] = {"normal": 10, "tough": 20, "gold": 50, "explosive": 30}
 MAX_STEP_PX = 6.0
+LASER_COOLDOWN = 0.4
 
 
 def _ball_speed(level: int) -> float:
@@ -33,6 +35,8 @@ class GameState:
         self.events: list[tuple[str, float, float]] = []
         self.powerups: list[PowerUp] = []
         self.timers: dict[str, float] = {}
+        self.lasers: list[Laser] = []
+        self.laser_cooldown: float = 0.0
 
     @classmethod
     def new(cls, level: int = 1, seed: int | None = None) -> "GameState":
@@ -64,6 +68,8 @@ class GameState:
             return
 
         self.step_timers(dt)
+        self.laser_cooldown = max(0.0, self.laser_cooldown - dt)
+        self._step_lasers(dt)
 
         for ball in list(self.balls):
             if ball.attached:
@@ -94,6 +100,33 @@ class GameState:
             self.lives += 1
         elif kind == "laser":
             self.timers["laser"] = powerups.DURATION
+
+    def fire_lasers(self) -> None:
+        if (
+            self.timers.get("laser", 0) <= 0
+            or self.status != "playing"
+            or self.laser_cooldown > 0
+        ):
+            return
+        y = float(self.paddle.y)
+        self.lasers.append(Laser(self.paddle.x + 8, y))
+        self.lasers.append(Laser(self.paddle.x + self.paddle.width - 8, y))
+        self.laser_cooldown = LASER_COOLDOWN
+        self.events.append(("laser", self.paddle.x + self.paddle.width / 2, y))
+
+    def _step_lasers(self, dt: float) -> None:
+        for laser in list(self.lasers):
+            laser.update(dt)
+            if laser.rect().bottom < 0:
+                self.lasers.remove(laser)
+                continue
+            lrect = laser.rect()
+            for brick in self.bricks:
+                if brick.alive and lrect.colliderect(brick.rect):
+                    if brick.hit():
+                        self._destroy(brick)
+                    self.lasers.remove(laser)
+                    break
 
     def step_timers(self, dt: float) -> None:
         for name in list(self.timers):
@@ -134,6 +167,8 @@ class GameState:
     def _clear_effects(self) -> None:
         self.powerups = []
         self.timers = {}
+        self.lasers = []
+        self.laser_cooldown = 0.0
         self.paddle.reset_width()
         self._set_ball_speed(_ball_speed(self.level))
 
