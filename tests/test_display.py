@@ -29,3 +29,13 @@ def test_main_runs_headless_for_three_frames():
     from main import main
 
     main(max_frames=3)
+
+
+def test_window_to_logical_identity_and_letterbox():
+    from neon_breaker.display import window_to_logical
+
+    assert window_to_logical((480, 360), (960, 720)) == (480.0, 360.0)
+    # 1920x1080: Bild 1440x1080 ab x=240, Faktor 960/1440
+    x, y = window_to_logical((240 + 720, 540), (1920, 1080))
+    assert (x, y) == (480.0, 360.0)
+    assert window_to_logical((0, 0), (1920, 1080))[0] < 0

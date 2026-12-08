@@ -48,3 +48,14 @@ class Display:
             scaled = pygame.transform.smoothscale(logical_surface, rect.size)
             window.blit(scaled, rect.topleft)
         pygame.display.flip()
+
+
+def window_to_logical(pos: tuple[float, float], win_size: tuple[int, int]) -> tuple[float, float]:
+    """Rechnet Fensterkoordinaten (z. B. Mausposition) in logische 960x720-Koordinaten um."""
+    rect = scale_rect(win_size[0], win_size[1])
+    if rect.w <= 0 or rect.h <= 0:
+        return (0.0, 0.0)
+    return (
+        (pos[0] - rect.x) * LOGICAL_W / rect.w,
+        (pos[1] - rect.y) * LOGICAL_H / rect.h,
+    )
