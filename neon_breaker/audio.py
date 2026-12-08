@@ -135,7 +135,11 @@ class Audio:
         try:
             if pygame.mixer.get_init():
                 pygame.mixer.quit()
-            pygame.mixer.init(frequency=SAMPLE_RATE, size=-16, channels=1)
+            pygame.mixer.init(
+                frequency=SAMPLE_RATE, size=-16, channels=1, allowedchanges=0
+            )
+            if tuple(pygame.mixer.get_init() or ()) != (SAMPLE_RATE, -16, 1):
+                raise pygame.error("Mixer-Format weicht ab")
             pygame.mixer.set_num_channels(16)
             pygame.mixer.set_reserved(1)
             self._effects = {}
@@ -148,6 +152,10 @@ class Audio:
             self._apply_music_volume()
             self._ok = True
         except Exception:
+            try:
+                pygame.mixer.quit()
+            except Exception:
+                pass
             self._ok = False
             self._effects = {}
             self._music = None
@@ -155,6 +163,8 @@ class Audio:
         return self._ok
 
     def _apply_music_volume(self) -> None:
+        if self._music is not None:
+            self._music.set_volume(self.music_volume)
         if self._channel is not None:
             self._channel.set_volume(self.music_volume)
 
@@ -179,6 +189,7 @@ class Audio:
         try:
             self._apply_music_volume()
             self._channel.play(self._music, loops=-1)
+            self._apply_music_volume()  # play() kann die Kanallautstaerke zuruecksetzen
         except Exception:
             pass
 

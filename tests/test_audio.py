@@ -76,3 +76,24 @@ def test_init_failure_returns_false_and_is_noop(monkeypatch):
     a.set_enabled(False)
     a.set_enabled(True)
     a.stop_music()
+
+
+def test_init_rejects_mismatched_mixer_format(monkeypatch):
+    monkeypatch.setattr(pygame.mixer, "get_init", lambda: (48000, -16, 2))
+    a = Audio()
+    assert a.init() is False
+    a.play("hit")
+    a.start_music()
+    a.set_enabled(False)
+    a.set_enabled(True)
+
+
+def test_music_volume_applied_to_sound_after_start():
+    a = Audio()
+    if not a.init():
+        pytest.skip("kein Mixer")
+    a.set_music_volume(0.2)
+    a.start_music()
+    assert abs(a._music.get_volume() - 0.2) <= 1 / 128 + 1e-6
+    a.set_music_volume(0.6)
+    assert abs(a._music.get_volume() - 0.6) <= 1 / 128 + 1e-6
