@@ -10,7 +10,10 @@ HP_BY_KIND: dict[str, int] = {
     "tough": 2,
     "gold": 1,
     "explosive": 1,
+    "ring": 2,
 }
+
+RING_W = 48
 
 
 class Brick:
@@ -19,7 +22,7 @@ class Brick:
             raise ValueError(f"Unbekannte Steinart: {kind!r}")
         self.kind: str = kind
         self.hp: int = HP_BY_KIND[kind]
-        self.rect: pygame.Rect = pygame.Rect(x, y, BRICK_W, BRICK_H)
+        self.rect: pygame.Rect = pygame.Rect(x, y, RING_W if kind == "ring" else BRICK_W, BRICK_H)
 
     @property
     def alive(self) -> bool:

@@ -4,6 +4,7 @@ import math
 import random
 
 from neon_breaker.ball import Ball
+from neon_breaker.boss import Boss, Projectile
 from neon_breaker.bricks import BRICK_H, BRICK_W, Brick
 from neon_breaker.laser import Laser
 from neon_breaker.levels import load_level
@@ -12,7 +13,10 @@ from neon_breaker.paddle import Paddle
 from neon_breaker.powerups import PowerUp
 from neon_breaker.settings import LOGICAL_H
 
-POINTS: dict[str, int] = {"normal": 10, "tough": 20, "gold": 50, "explosive": 30}
+POINTS: dict[str, int] = {"normal": 10, "tough": 20, "gold": 50, "explosive": 30, "ring": 40}
+BOSS_LEVEL = 10
+CORE_HIT_POINTS = 100
+CORE_DEFEAT_POINTS = 1000
 MAX_STEP_PX = 6.0
 LASER_COOLDOWN = 0.4
 
@@ -30,7 +34,10 @@ class GameState:
         self.score: int = 0
         self.status: str = "playing"
         self.paddle: Paddle = Paddle()
-        self.bricks: list[Brick] = load_level(level)
+        self.boss: Boss | None = None
+        self.projectiles: list[Projectile] = []
+        self.bricks: list[Brick] = []
+        self._setup_level()
         self.balls: list[Ball] = [self._new_ball()]
         self.events: list[tuple[str, float, float]] = []
         self.powerups: list[PowerUp] = []
@@ -41,6 +48,14 @@ class GameState:
     @classmethod
     def new(cls, level: int = 1, seed: int | None = None) -> "GameState":
         return cls(level, seed)
+
+    def _setup_level(self) -> None:
+        if self.level == BOSS_LEVEL:
+            self.boss = Boss()
+            self.bricks = []
+        else:
+            self.boss = None
+            self.bricks = load_level(self.level)
 
     def _new_ball(self) -> Ball:
         ball = Ball()
@@ -57,7 +72,7 @@ class GameState:
 
     def next_level(self) -> None:
         self.level += 1
-        self.bricks = load_level(self.level)
+        self._setup_level()
         self._clear_effects()
         self.balls = [self._new_ball()]
         self.status = "playing"
@@ -79,8 +94,11 @@ class GameState:
                 self.balls.remove(ball)
 
         self._step_powerups(dt)
+        self._step_boss(dt)
 
-        if not self.bricks:
+        if self.status != "playing":
+            return
+        if self.boss is None and not self.bricks:
             self.status = "level_cleared"
         elif not self.balls:
             self._lose_life()
@@ -121,12 +139,16 @@ class GameState:
                 self.lasers.remove(laser)
                 continue
             lrect = laser.rect()
-            for brick in self.bricks:
+            for brick in self._targets():
                 if brick.alive and lrect.colliderect(brick.rect):
                     if brick.hit():
                         self._destroy(brick)
                     self.lasers.remove(laser)
                     break
+            else:
+                if self._core_exposed() and lrect.colliderect(self.boss.core_rect()):
+                    self.lasers.remove(laser)
+                    self._hit_core()
 
     def step_timers(self, dt: float) -> None:
         for name in list(self.timers):
@@ -168,6 +190,7 @@ class GameState:
         self.powerups = []
         self.timers = {}
         self.lasers = []
+        self.projectiles = []
         self.laser_cooldown = 0.0
         self.paddle.reset_width()
         self._set_ball_speed(_ball_speed(self.level))
@@ -205,39 +228,81 @@ class GameState:
             ball.bounce_paddle(self.paddle)
             self.events.append(("paddle", ball.x, ball.y))
 
+    def _targets(self) -> list[Brick]:
+        """Alle treffbaren Steine: normale Steine plus lebende Ringsteine des Bosses."""
+        if self.boss is None:
+            return self.bricks
+        return self.bricks + [b for b in self.boss.ring if b.alive]
+
+    def _core_exposed(self) -> bool:
+        return self.boss is not None and self.boss.core_exposed and not self.boss.defeated
+
+    def _hit_core(self) -> None:
+        boss = self.boss
+        self.score += CORE_HIT_POINTS
+        self.events.append(("boss_hit", float(boss.core_rect().centerx), float(boss.core_rect().centery)))
+        if boss.hit_core():
+            self.score += CORE_DEFEAT_POINTS
+            self.status = "victory"
+
+    def _step_boss(self, dt: float) -> None:
+        if self.boss is None:
+            return
+        self.projectiles.extend(self.boss.update(dt))
+        paddle_rect = self.paddle.rect()
+        for p in list(self.projectiles):
+            p.update(dt)
+            if p.rect().colliderect(paddle_rect):
+                self.projectiles.remove(p)
+                self.balls = []
+                self._lose_life()
+                return
+            if p.y > LOGICAL_H:
+                self.projectiles.remove(p)
+
     def _collide_brick(self, ball: Ball) -> None:
-        for brick in self.bricks:
+        if self._core_exposed():
+            core = self.boss.core_rect()
+            if _circle_hits_rect(ball, core):
+                self._reflect(ball, core)
+                self._hit_core()
+                return
+        for brick in self._targets():
             if not _circle_hits_rect(ball, brick.rect):
                 continue
-            r = brick.rect
-            pen_x = min(ball.x + ball.radius - r.left, r.right - (ball.x - ball.radius))
-            pen_y = min(ball.y + ball.radius - r.top, r.bottom - (ball.y - ball.radius))
-            if pen_x < pen_y:
-                if ball.x < r.centerx:
-                    ball.vx = -abs(ball.vx)
-                    ball.x -= pen_x
-                else:
-                    ball.vx = abs(ball.vx)
-                    ball.x += pen_x
-            else:
-                if ball.y < r.centery:
-                    ball.vy = -abs(ball.vy)
-                    ball.y -= pen_y
-                else:
-                    ball.vy = abs(ball.vy)
-                    ball.y += pen_y
+            self._reflect(ball, brick.rect)
             if brick.hit():
                 self._destroy(brick)
             return  # höchstens ein Stein pro Ball und Teilschritt
+
+    def _reflect(self, ball: Ball, r) -> None:
+        """Reflektiert den Ball an der Seite mit der geringsten Eindringtiefe."""
+        pen_x = min(ball.x + ball.radius - r.left, r.right - (ball.x - ball.radius))
+        pen_y = min(ball.y + ball.radius - r.top, r.bottom - (ball.y - ball.radius))
+        if pen_x < pen_y:
+            if ball.x < r.centerx:
+                ball.vx = -abs(ball.vx)
+                ball.x -= pen_x
+            else:
+                ball.vx = abs(ball.vx)
+                ball.x += pen_x
+        else:
+            if ball.y < r.centery:
+                ball.vy = -abs(ball.vy)
+                ball.y -= pen_y
+            else:
+                ball.vy = abs(ball.vy)
+                ball.y += pen_y
 
     def _destroy(self, brick: Brick) -> None:
         """Entfernt einen zerstörten Stein; explosive Steine reißen Nachbarn mit (Kettenreaktion)."""
         queue = [brick]
         while queue:
             b = queue.pop()
-            if b not in self.bricks:
-                continue
-            self.bricks.remove(b)
+            if b.kind != "ring":  # Ringsteine liegen im Boss, nicht in self.bricks
+                if b not in self.bricks:
+                    continue
+                self.bricks.remove(b)
             b.hp = 0
             self.score += POINTS[b.kind]
             self.events.append(("brick", float(b.rect.centerx), float(b.rect.centery)))
