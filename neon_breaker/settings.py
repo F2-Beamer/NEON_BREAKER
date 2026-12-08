@@ -15,6 +15,12 @@ if getattr(sys, "frozen", False):
 else:
     LEVEL_DIR = pathlib.Path(__file__).resolve().parent.parent / "levels"
 
+# Highscore-Datei: neben der EXE im Build, sonst im Projektwurzelverzeichnis.
+if getattr(sys, "frozen", False):
+    HIGHSCORE_PATH: pathlib.Path = pathlib.Path(sys.executable).parent / "highscore.json"
+else:
+    HIGHSCORE_PATH = pathlib.Path(__file__).resolve().parent.parent / "highscore.json"
+
 BG: tuple[int, int, int] = (6, 4, 18)
 NEON_CYAN: tuple[int, int, int] = (0, 240, 255)
 NEON_PINK: tuple[int, int, int] = (255, 30, 180)
