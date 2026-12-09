@@ -30,6 +30,10 @@ Ergebnis: `dist\NEON_BREAKER.exe` (eine einzige Datei, Python wird nicht benöti
 Sound, Musiklautstärke und Vollbild werden in `options.json` gespeichert und beim nächsten Start übernommen.
 `highscore.json` und `options.json` liegen neben der `.exe` (bzw. im Projektordner, wenn aus dem Quellcode gestartet).
 
+## Änderungen
+
+Siehe [RELEASE_NOTES.md](RELEASE_NOTES.md).
+
 ## Ausblick
 
 Ein Windows-Installer ist für später geplant.
