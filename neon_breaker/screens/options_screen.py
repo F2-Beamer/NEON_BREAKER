@@ -6,20 +6,23 @@ import pygame
 
 from neon_breaker.audio import Audio
 from neon_breaker.graphics import draw_glow_rect
-from neon_breaker.screens.render import draw_text
-from neon_breaker.screens.ui import MenuList, draw_title
-from neon_breaker.settings import LOGICAL_W, NEON_CYAN, NEON_PINK, NEON_YELLOW
+from neon_breaker.screens.render import draw_text, text_size
+from neon_breaker.screens.ui import MenuList, draw_title, logical_pos
+from neon_breaker.settings import LOGICAL_W, NEON_CYAN, NEON_PINK, NEON_YELLOW, WHITE
 
 STEPS = 10
 BAR_W = 16
 BAR_GAP = 6
+LABEL = "MUSIK:"
+LABEL_SIZE = 44
+LABEL_PAD = 20
 
 
 class OptionsScreen:
     def __init__(self, audio: Audio) -> None:
         self.audio = audio
         self.next_screen: str | None = None
-        self.menu = MenuList(["", "MUSIK:", "ZURÜCK"], 330)
+        self.menu = MenuList(["", "", "ZURÜCK"], 330)
         self._refresh()
 
     def _refresh(self) -> None:
@@ -38,6 +41,17 @@ class OptionsScreen:
         r.midleft = (row.right - total - 16 + i * (BAR_W + BAR_GAP), row.centery)
         return r
 
+    def label_rect(self) -> pygame.Rect:
+        """Rechteck der Beschriftung \"MUSIK:\", linksbuendig in der Zeile (links der Balken)."""
+        row = self.menu.rect(1)
+        r = pygame.Rect((0, 0), text_size(LABEL, LABEL_SIZE))
+        r.midleft = (row.left + LABEL_PAD, row.centery)
+        return r
+
+    def layout(self) -> tuple[pygame.Rect, list[pygame.Rect]]:
+        """Beschriftung und Lautstaerkebalken der MUSIK-Zeile."""
+        return self.label_rect(), [self._bar_rect(i) for i in range(STEPS)]
+
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             self.next_screen = "menu"
@@ -52,11 +66,11 @@ class OptionsScreen:
             self.audio.set_enabled(not self.audio.enabled)
         elif choice == 1:
             if event.type == pygame.MOUSEBUTTONDOWN:
-                from neon_breaker.screens.ui import logical_pos
-
                 x = logical_pos(event.pos)[0]
-                bars = [self._bar_rect(i) for i in range(STEPS)]
-                if x < bars[0].left:
+                label, bars = self.layout()
+                if x < label.right:
+                    pass  # Klick auf die Beschriftung aendert nichts
+                elif x < bars[0].left:
                     self._set_level(0)
                 else:
                     self._set_level(sum(1 for b in bars if x >= b.left))
@@ -72,6 +86,10 @@ class OptionsScreen:
     def draw(self, surface: pygame.Surface) -> None:
         draw_title(surface, "OPTIONEN", 170, 90, NEON_CYAN)
         self.menu.draw(surface)
+        label, _ = self.layout()
+        selected = self.menu.selected == 1
+        draw_text(surface, LABEL, LABEL_SIZE if selected else 40, NEON_YELLOW if selected else WHITE,
+                  label.topleft)
         level = self._level()
         for i in range(STEPS):
             rect = self._bar_rect(i)

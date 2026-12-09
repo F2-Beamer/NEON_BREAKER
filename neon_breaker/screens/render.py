@@ -44,6 +44,14 @@ def get_font(size: int) -> pygame.font.Font:
     return font
 
 
+def text_size(text: str, size: int) -> tuple[int, int]:
+    try:
+        return get_font(size).size(text)
+    except pygame.error:
+        _fonts.clear()
+        return get_font(size).size(text)
+
+
 def draw_text(surf, text, size, color, pos, center=False) -> None:
     try:
         img = get_font(size).render(text, True, color)

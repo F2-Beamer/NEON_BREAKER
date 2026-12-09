@@ -143,3 +143,19 @@ def test_main_smoke():
     import main
 
     main.main(max_frames=5)
+
+
+def test_options_music_label_does_not_overlap_bars(app):
+    from neon_breaker.screens.options_screen import OptionsScreen, STEPS
+
+    screen = OptionsScreen(app.audio)
+    label, bars = screen.layout()
+    assert len(bars) == STEPS
+    assert all(not label.colliderect(b) for b in bars)
+    row = screen.menu.rect(1)
+    assert row.contains(label) and all(row.contains(b) for b in bars)
+    # Klick auf den letzten Balken setzt die volle Lautstaerke
+    app.audio.set_music_volume(0.0)
+    screen.menu.selected = 1
+    screen.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=bars[-1].center, button=1))
+    assert app.audio.music_volume == pytest.approx(1.0)
