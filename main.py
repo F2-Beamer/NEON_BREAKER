@@ -1,3 +1,4 @@
+import contextlib
 import os
 import sys
 from pathlib import Path
@@ -14,10 +15,12 @@ def selftest(out_path: Path, frames: int = 60) -> bool:
             if not load_level(n):
                 raise RuntimeError(f"Level {n} leer")
         App().run(frames)
-        out_path.write_text("SELFTEST OK", encoding="utf-8")
+        with contextlib.suppress(OSError):
+            out_path.write_text("SELFTEST OK", encoding="utf-8")
         return True
     except Exception as exc:  # noqa: BLE001
-        out_path.write_text(f"SELFTEST FAIL: {exc!r}", encoding="utf-8")
+        with contextlib.suppress(OSError):
+            out_path.write_text(f"SELFTEST FAIL: {exc!r}", encoding="utf-8")
         return False
 
 
