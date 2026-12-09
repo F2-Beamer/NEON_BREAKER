@@ -9,6 +9,8 @@ Ein originales Neon-Brick-Breaker-Spiel (Python 3.11 + pygame-ce) mit 10 Leveln,
 - Esc: Pause
 - F: Vollbild an/aus
 
+Eine ausführliche Erklärung von Spiel, Steinen, Bonussteinen und Tasten steht im Hauptmenü unter **ANLEITUNG**.
+
 ## Aus dem Quellcode starten
 
 ```powershell
@@ -23,9 +25,10 @@ Ein originales Neon-Brick-Breaker-Spiel (Python 3.11 + pygame-ce) mit 10 Leveln,
 
 Ergebnis: `dist\NEON_BREAKER.exe` (eine einzige Datei, Python wird nicht benötigt).
 
-## Highscore
+## Highscore und Optionen
 
-`highscore.json` liegt neben der `.exe` (bzw. im Projektordner, wenn aus dem Quellcode gestartet).
+Sound, Musiklautstärke und Vollbild werden in `options.json` gespeichert und beim nächsten Start übernommen.
+`highscore.json` und `options.json` liegen neben der `.exe` (bzw. im Projektordner, wenn aus dem Quellcode gestartet).
 
 ## Ausblick
 

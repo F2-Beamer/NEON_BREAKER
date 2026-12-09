@@ -21,6 +21,9 @@ if getattr(sys, "frozen", False):
 else:
     HIGHSCORE_PATH = pathlib.Path(__file__).resolve().parent.parent / "highscore.json"
 
+# Gespeicherte Optionen liegen neben der Highscore-Datei.
+OPTIONS_PATH: pathlib.Path = HIGHSCORE_PATH.with_name("options.json")
+
 BG: tuple[int, int, int] = (6, 4, 18)
 NEON_CYAN: tuple[int, int, int] = (0, 240, 255)
 NEON_PINK: tuple[int, int, int] = (255, 30, 180)

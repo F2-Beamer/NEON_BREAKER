@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import pygame
 
-from neon_breaker import highscore
+from neon_breaker import highscore, prefs
 from neon_breaker.audio import Audio
 from neon_breaker.display import Display
 from neon_breaker.graphics import draw_grid
 from neon_breaker.screens.game_over_screen import GameOverScreen
 from neon_breaker.screens.game_screen import GameScreen
+from neon_breaker.screens.help_screen import HelpScreen
 from neon_breaker.screens.highscore_screen import HighscoreScreen
 from neon_breaker.screens.menu_screen import MenuScreen
 from neon_breaker.screens.name_entry_screen import NameEntryScreen
@@ -22,8 +23,11 @@ from neon_breaker.settings import FPS, LOGICAL_H, LOGICAL_W
 class App:
     def __init__(self) -> None:
         pygame.init()
+        saved = prefs.load()
         self.audio = Audio()
-        self.display = Display()
+        self.audio.enabled = saved["sound"]
+        self.audio.music_volume = saved["music_volume"] / prefs.VOLUME_STEPS
+        self.display = Display(saved["fullscreen"])
         self.audio.init()
         self.audio.start_music()
         self.canvas = pygame.Surface((LOGICAL_W, LOGICAL_H))
@@ -34,10 +38,24 @@ class App:
         self.screen = MenuScreen()
         pygame.mouse.set_visible(True)
 
+    # --- Optionen speichern ----------------------------------------------
+
+    def current_prefs(self) -> dict:
+        return {
+            "sound": self.audio.enabled,
+            "music_volume": round(self.audio.music_volume * prefs.VOLUME_STEPS),
+            "fullscreen": self.display.fullscreen,
+        }
+
+    def save_prefs(self) -> None:
+        prefs.save(self.current_prefs())
+
     # --- Zustandswechsel --------------------------------------------------
 
     def _switch(self, name: str) -> None:
         prev, screen = self.state, self.screen
+        if prev == "options":
+            self.save_prefs()
         if name == "quit":
             self.running = False
             return
@@ -65,6 +83,8 @@ class App:
             self.screen = HighscoreScreen(place, END_INPUT_LOCK if prev == "name_entry" else 0.0)
         elif name == "options":
             self.screen = OptionsScreen(self.audio)
+        elif name == "help":
+            self.screen = HelpScreen()
         elif name == "menu":
             self.game = None
             self.screen = MenuScreen()
@@ -82,6 +102,7 @@ class App:
             elif (event.type == pygame.KEYDOWN and event.key == pygame.K_f
                   and self.state != "name_entry"):
                 self.display.toggle_fullscreen()
+                self.save_prefs()
             else:
                 self.screen.handle_event(event)
             if self.screen.next_screen:
@@ -116,5 +137,7 @@ class App:
                 if max_frames is not None and frames >= max_frames:
                     break
         finally:
+            if self.state == "options":  # Fenster geschlossen, waehrend die Optionen offen waren
+                self.save_prefs()
             self.audio.stop_music()
             pygame.quit()

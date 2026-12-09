@@ -1,4 +1,4 @@
-"""Optionen: Sound an/aus, Musik-Lautstaerke (10 Stufen). Nur fuer die Sitzung."""
+"""Optionen: Sound an/aus, Musik-Lautstaerke (10 Stufen). Die App speichert sie beim Verlassen."""
 
 from __future__ import annotations
 

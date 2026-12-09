@@ -17,11 +17,17 @@ def scale_rect(win_w: int, win_h: int) -> pygame.Rect:
 class Display:
     """Hält das Fenster und rendert die logische Oberfläche skaliert hinein."""
 
-    def __init__(self) -> None:
+    def __init__(self, fullscreen: bool = False) -> None:
         self._fullscreen = False
         self._scaled: pygame.Surface | None = None  # Zielpuffer fuer smoothscale, je Zielgroesse
         self._set_windowed_mode((LOGICAL_W, LOGICAL_H))
         pygame.display.set_caption(TITLE)
+        if fullscreen:
+            self.toggle_fullscreen()
+
+    @property
+    def fullscreen(self) -> bool:
+        return self._fullscreen
 
     def _set_windowed_mode(self, size: tuple[int, int]) -> None:
         self._scaled = None

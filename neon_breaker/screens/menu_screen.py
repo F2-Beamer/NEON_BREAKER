@@ -9,13 +9,13 @@ from neon_breaker.settings import NEON_CYAN
 from neon_breaker.screens.render import draw_text
 from neon_breaker.settings import LOGICAL_W
 
-_TARGETS = ["game", "highscore", "options", "quit"]
+_TARGETS = ["game", "highscore", "options", "help", "quit"]
 
 
 class MenuScreen:
     def __init__(self) -> None:
         self.next_screen: str | None = None
-        self.menu = MenuList(["SPIELEN", "HIGHSCORE", "OPTIONEN", "BEENDEN"], 330)
+        self.menu = MenuList(["SPIELEN", "HIGHSCORE", "OPTIONEN", "ANLEITUNG", "BEENDEN"], 320)
 
     def handle_event(self, event: pygame.event.Event) -> None:
         choice = self.menu.handle_event(event)
