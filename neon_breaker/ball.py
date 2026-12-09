@@ -52,6 +52,16 @@ class Ball:
 
         return self.y - self.radius > LOGICAL_H
 
+    def enforce_min_vertical(self) -> None:
+        """Erzwingt einen vertikalen Mindestanteil; Betrag und vertikale Richtung bleiben erhalten."""
+        speed = math.hypot(self.vx, self.vy)
+        if speed <= 0 or abs(self.vy) / speed >= MIN_VERTICAL_RATIO:
+            return
+        vy = math.copysign(MIN_VERTICAL_RATIO * speed, self.vy if self.vy != 0 else -1.0)
+        horizontal = math.sqrt(max(0.0, speed**2 - vy**2))
+        self.vx = math.copysign(horizontal, self.vx)
+        self.vy = vy
+
     def bounce_paddle(self, paddle: Paddle) -> None:
         """Lenkt den Ball je nach Treffpunkt auf dem Schläger ab (bis ±60° von der Senkrechten)."""
         half = paddle.width / 2
@@ -62,12 +72,7 @@ class Ball:
         vx = self.speed * math.sin(angle)
         vy = -self.speed * math.cos(angle)
 
-        # Vertikalen Mindestanteil erzwingen, Geschwindigkeitsbetrag bleibt erhalten.
-        if abs(vy) / self.speed < MIN_VERTICAL_RATIO:
-            vy = -MIN_VERTICAL_RATIO * self.speed
-            horizontal = math.sqrt(max(0.0, self.speed**2 - vy**2))
-            vx = math.copysign(horizontal, vx)
-
         self.vx = vx
         self.vy = vy
+        self.enforce_min_vertical()
         self.y = paddle.y - self.radius

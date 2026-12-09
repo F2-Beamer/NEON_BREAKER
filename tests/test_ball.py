@@ -30,3 +30,23 @@ def test_vertical_ratio_never_drops_below_minimum():
     b.bounce_paddle(p)
     ratio = abs(b.vy) / math.hypot(b.vx, b.vy)
     assert ratio >= MIN_VERTICAL_RATIO - 1e-9
+
+
+def test_multiball_split_keeps_min_vertical_ratio():
+    import math
+
+    from neon_breaker.ball import MIN_VERTICAL_RATIO
+    from neon_breaker.game_state import GameState
+
+    g = GameState.new()
+    b = g.balls[0]
+    b.attached = False
+    a = math.radians(60)
+    b.vx, b.vy = b.speed * math.sin(a), -b.speed * math.cos(a)
+    g.apply_powerup("multiball")
+    assert len(g.balls) == 3
+    for ball in g.balls:
+        s = math.hypot(ball.vx, ball.vy)
+        assert abs(ball.vy) / s >= MIN_VERTICAL_RATIO - 1e-9
+        assert abs(s - b.speed) < 1e-6
+        assert ball.vy < 0
