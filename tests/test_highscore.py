@@ -162,3 +162,16 @@ def test_invalid_utf8_bytes_are_treated_as_corrupt(hs_path):
 def test_deeply_nested_json_is_treated_as_corrupt(hs_path):
     hs_path.write_text("[" * 100000, encoding="utf-8")
     assert highscore.load() == []
+
+
+def test_load_drops_entries_with_invalid_names(hs_path):
+    hs_path.write_text(
+        json.dumps([
+            {"name": "ABC", "score": 100},
+            {"name": "TOOLONG", "score": 900},
+            {"name": "ab1", "score": 800},
+            {"name": "XY", "score": 700},
+        ]),
+        encoding="utf-8",
+    )
+    assert highscore.load() == [{"name": "ABC", "score": 100}]

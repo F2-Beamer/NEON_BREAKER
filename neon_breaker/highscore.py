@@ -30,7 +30,7 @@ def _clean(raw: list) -> list[dict]:
         if not isinstance(item, dict):
             continue
         name, score = item.get("name"), item.get("score")
-        if isinstance(name, str) and isinstance(score, int) and not isinstance(score, bool):
+        if is_valid_name(name) and isinstance(score, int) and not isinstance(score, bool):
             entries.append({"name": name, "score": score})
     return entries
 
