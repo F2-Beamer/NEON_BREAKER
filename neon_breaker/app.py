@@ -32,6 +32,7 @@ class App:
         self.time = 0.0
         self.state = "menu"
         self.screen = MenuScreen()
+        pygame.mouse.set_visible(True)
 
     # --- Zustandswechsel --------------------------------------------------
 
@@ -68,6 +69,7 @@ class App:
             self.game = None
             self.screen = MenuScreen()
         self.state = name
+        pygame.mouse.set_visible(name != "game")  # nur im laufenden Spiel verborgen
 
     # --- Ein Frame --------------------------------------------------------
 
@@ -85,10 +87,7 @@ class App:
             if self.screen.next_screen:
                 self._transition()
         self.time += dt
-        if self.state == "pause" and self.game is not None:
-            pass  # Spiel bleibt eingefroren
-        else:
-            self.screen.update(dt)
+        self.screen.update(dt)
         if self.screen.next_screen:
             self._transition()
         self._draw()

@@ -159,3 +159,29 @@ def test_options_music_label_does_not_overlap_bars(app):
     screen.menu.selected = 1
     screen.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=bars[-1].center, button=1))
     assert app.audio.music_volume == pytest.approx(1.0)
+
+
+def test_mouse_hidden_only_during_gameplay(app):
+    assert pygame.mouse.get_visible() is True
+    to_game(app)
+    assert pygame.mouse.get_visible() is False
+    press(app, pygame.K_ESCAPE)
+    assert app.state == "pause" and pygame.mouse.get_visible() is True
+    press(app, pygame.K_RETURN)
+    assert app.state == "game" and pygame.mouse.get_visible() is False
+    end_game(app)
+    assert pygame.mouse.get_visible() is True
+
+
+@pytest.mark.parametrize("kind", ["game_over", "highscore"])
+def test_wheel_buttons_do_not_dismiss_end_screens(kind):
+    from neon_breaker.screens.game_over_screen import GameOverScreen
+    from neon_breaker.screens.highscore_screen import HighscoreScreen
+
+    screen = GameOverScreen(10) if kind == "game_over" else HighscoreScreen(0, 1.0)
+    screen.update(1.5)
+    for button in (4, 5):
+        screen.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(10, 10), button=button))
+        assert screen.next_screen is None
+    screen.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(10, 10), button=1))
+    assert screen.next_screen == "menu"
