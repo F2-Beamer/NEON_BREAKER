@@ -39,3 +39,21 @@ def test_window_to_logical_identity_and_letterbox():
     x, y = window_to_logical((240 + 720, 540), (1920, 1080))
     assert (x, y) == (480.0, 360.0)
     assert window_to_logical((0, 0), (1920, 1080))[0] < 0
+
+
+def test_present_reuses_scale_buffer_and_invalidates_on_resize():
+    pygame.init()
+    try:
+        display = Display()
+        logical = pygame.Surface((LOGICAL_W, LOGICAL_H))
+        display.present(logical)
+        first = display._scaled
+        assert first is not None
+        display.present(logical)
+        assert display._scaled is first
+        display.on_resize((640, 480))
+        assert display._scaled is None
+        display.present(logical)
+        assert display._scaled is not first and display._scaled.get_size() == (640, 480)
+    finally:
+        pygame.quit()

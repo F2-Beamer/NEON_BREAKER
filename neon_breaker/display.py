@@ -19,14 +19,17 @@ class Display:
 
     def __init__(self) -> None:
         self._fullscreen = False
+        self._scaled: pygame.Surface | None = None  # Zielpuffer fuer smoothscale, je Zielgroesse
         self._set_windowed_mode((LOGICAL_W, LOGICAL_H))
         pygame.display.set_caption(TITLE)
 
     def _set_windowed_mode(self, size: tuple[int, int]) -> None:
+        self._scaled = None
         pygame.display.set_mode(size, pygame.RESIZABLE)
 
     def toggle_fullscreen(self) -> None:
         self._fullscreen = not self._fullscreen
+        self._scaled = None
         if self._fullscreen:
             # (0, 0) nimmt die Desktop-Auflösung; die Skalierung passt sich an.
             pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
@@ -45,8 +48,10 @@ class Display:
         rect = scale_rect(win_w, win_h)
         window.fill((0, 0, 0))
         if rect.w > 0 and rect.h > 0:
-            scaled = pygame.transform.smoothscale(logical_surface, rect.size)
-            window.blit(scaled, rect.topleft)
+            if self._scaled is None or self._scaled.get_size() != rect.size:
+                self._scaled = pygame.Surface(rect.size, 0, logical_surface)
+            pygame.transform.smoothscale(logical_surface, rect.size, self._scaled)
+            window.blit(self._scaled, rect.topleft)
         pygame.display.flip()
 
 
