@@ -19,7 +19,9 @@ class GameOverScreen:
     def handle_event(self, event: pygame.event.Event) -> None:
         if self.age < END_INPUT_LOCK:
             return
-        if event.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
+        if event.type == pygame.KEYDOWN or (
+            event.type == pygame.MOUSEBUTTONDOWN and event.button in (1, 3)  # nicht das Mausrad
+        ):
             self.next_screen = "menu"
 
     def update(self, dt: float) -> None:
