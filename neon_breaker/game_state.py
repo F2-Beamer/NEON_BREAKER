@@ -92,6 +92,8 @@ class GameState:
         self.step_timers(dt)
         self.laser_cooldown = max(0.0, self.laser_cooldown - dt)
         self._step_lasers(dt)
+        if self.status != "playing":
+            return
 
         for ball in list(self.balls):
             if ball.attached:
@@ -100,6 +102,8 @@ class GameState:
             if self._step_ball(ball, dt):
                 self.balls.remove(ball)
 
+        if self.status != "playing":
+            return  # z. B. Boss-Sieg: kein Powerup/Projektil darf ihn mehr kippen
         self._step_powerups(dt)
         self._step_boss(dt)
 
@@ -183,6 +187,7 @@ class GameState:
             new.speed = first.speed
             new.vx = first.vx * math.cos(a) - first.vy * math.sin(a)
             new.vy = first.vx * math.sin(a) + first.vy * math.cos(a)
+            new.enforce_min_vertical()
             self.balls.append(new)
 
     def _set_ball_speed(self, speed: float) -> None:

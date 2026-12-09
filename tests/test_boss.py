@@ -190,3 +190,23 @@ def test_next_level_into_boss_and_clear_effects():
     s.projectiles.append(Projectile(1, 1))
     s._clear_effects()
     assert s.projectiles == []
+
+
+def test_boss_victory_not_overwritten_by_projectile_in_same_step():
+    for lives in (1, 3):
+        g = GameState.new(level=BOSS_LEVEL)
+        g.lives = lives
+        for brick in g.boss.ring:
+            brick.hp = 0
+        g.boss.update(0.016)
+        g.boss.core_hp = 1
+        core = g.boss.core_rect()
+        ball = g.balls[0]
+        ball.attached = False
+        ball.x, ball.y = float(core.centerx), float(core.bottom + 2)
+        ball.vx, ball.vy = 0.0, -420.0
+        paddle_rect = g.paddle.rect()
+        g.projectiles.append(Projectile(paddle_rect.centerx, paddle_rect.centery))
+        g.step(0.016)
+        assert g.status == "victory"
+        assert g.lives == lives
