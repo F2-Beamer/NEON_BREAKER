@@ -25,6 +25,23 @@ Eine ausführliche Erklärung von Spiel, Steinen, Bonussteinen und Tasten steht 
 
 Ergebnis: `dist\NEON_BREAKER.exe` (eine einzige Datei, Python wird nicht benötigt).
 
+## Windows-Installer bauen
+
+Benötigt [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`).
+
+```powershell
+.\build_installer.ps1
+```
+
+Ergebnis: `dist\NEON_BREAKER_Setup_<Version>.exe`. Der Installer
+
+- installiert nur für den aktuellen Benutzer (keine Administratorrechte nötig),
+- legt einen Startmenü-Eintrag und auf Wunsch eine Desktop-Verknüpfung an,
+- trägt das Spiel unter „Apps“ in den Windows-Einstellungen ein, wo es deinstalliert werden kann,
+- fragt beim Deinstallieren, ob Highscores und Optionen ebenfalls gelöscht werden sollen.
+
+Das Programmsymbol `assets\neon_breaker.ico` wird mit `tools\make_icon.py` erzeugt.
+
 ## Highscore und Optionen
 
 Sound, Musiklautstärke und Vollbild werden in `options.json` gespeichert und beim nächsten Start übernommen.
@@ -33,7 +50,3 @@ Sound, Musiklautstärke und Vollbild werden in `options.json` gespeichert und be
 ## Änderungen
 
 Siehe [RELEASE_NOTES.md](RELEASE_NOTES.md).
-
-## Ausblick
-
-Ein Windows-Installer ist für später geplant.

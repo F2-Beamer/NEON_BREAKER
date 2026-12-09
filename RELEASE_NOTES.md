@@ -20,9 +20,16 @@
   Blättern mit den Pfeiltasten links/rechts, Enter, Leertaste oder Links-/Rechtsklick; **Esc** führt
   zurück ins Menü.
 
+- **Windows-Installer** `NEON_BREAKER_Setup_0.2.0.exe`:
+  - Installation für den aktuellen Benutzer, ohne Administratorrechte
+  - Startmenü-Eintrag, auf Wunsch Desktop-Verknüpfung, Start direkt nach der Installation
+  - Deinstallation über „Apps“ in den Windows-Einstellungen; Highscores und Optionen werden nur
+    nach Rückfrage gelöscht
+- **Eigenes Programmsymbol** im Neon-Stil für Spiel und Installer.
+
 ### Sonstiges
 
-- README um die Anleitung und die Optionen-Datei ergänzt.
+- README um die Anleitung, die Optionen-Datei und den Installer ergänzt.
 - 19 neue automatische Tests (insgesamt 192).
 
 ## Version 0.1.0 – 8. Dezember 2026
