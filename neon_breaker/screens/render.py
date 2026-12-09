@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pygame
 
+from neon_breaker.boss import CORE_MAX_HP
 from neon_breaker.graphics import draw_glow_circle, draw_glow_rect
 from neon_breaker.settings import (
     LOGICAL_W,
@@ -100,8 +101,6 @@ def _draw_core(surf, boss) -> None:
     bar = pygame.Rect(0, 0, 60, 6)
     bar.midtop = (rect.centerx, rect.bottom + 8)
     pygame.draw.rect(surf, (60, 60, 80), bar)
-    from neon_breaker.boss import CORE_MAX_HP
-
     fill = bar.copy()
     fill.w = int(bar.w * max(0, boss.core_hp) / CORE_MAX_HP)
     pygame.draw.rect(surf, NEON_YELLOW, fill)
